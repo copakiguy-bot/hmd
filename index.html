@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="hmd-build" content="2026-12-08 · r250">
+<meta name="hmd-build" content="2026-12-08 · r251">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -2732,7 +2732,12 @@
   .ch-jump{display:flex;gap:4px;align-items:center}
   .ch-jump .in{width:200px;padding:5px 10px;font-size:12px}
   .ch-jump .btn{flex:none;padding:5px 11px;font-size:12px}
-  #chWrap{position:relative;height:540px;border:1px solid var(--line);border-radius:12px;background:#fbfbf8;overflow:hidden;cursor:grab}
+  #chWrap{position:relative;height:540px;border:1px solid var(--line);border-radius:12px;background:#fbfbf8;overflow:hidden;cursor:grab;user-select:none;-webkit-user-select:none}
+  #chWrap svg text{user-select:none;-webkit-user-select:none}
+  @keyframes chPairDraw{to{stroke-dashoffset:0}}
+  @keyframes chPairShow{to{opacity:1}}
+  .hmwk-pop #hmwkMapBtn{display:none}
+  .hmwk-hbtns{display:inline-flex;gap:5px;margin-left:12px;vertical-align:middle}
   /* 시간 그래프 확장: 카드가 화면을 덮고 그래프가 남은 높이를 다 쓴다 */
   #chGraphCard.ch-full{position:fixed;inset:0;z-index:150;margin:0;border-radius:0;overflow:hidden;padding:16px 22px;display:flex;flex-direction:column;box-sizing:border-box;width:100vw;height:100vh}
   #chGraphCard.ch-full #chWrap{flex:1;min-height:200px;height:auto}
@@ -4686,7 +4691,7 @@ window.addEventListener('error',function(ev){
   }catch(_){}
 });
 /* ---------- storage ---------- */
-const HMD_BUILD='2026-12-08 · r250';   /* 이 파일이 몇 번째 판인지 확인용 */
+const HMD_BUILD='2026-12-08 · r251';   /* 이 파일이 몇 번째 판인지 확인용 */
 const KEY='dailypage_v7';
 const SUPA_URL='https://qjedpvzqpheggfyupkof.supabase.co';
 const SUPA_KEY='sb_publishable_XzarJNgIdymB3HShYoPvnA_qe_ige_l';
@@ -10162,7 +10167,13 @@ function chEndHidden(e){return chIsPairEnd(e)&&!chPairOpen[String(e.pair)];}
 function chPairThHidden(th){   /* 짝 두 점만 묶인 흐름(자동으로 만든 것)은 닫혀 있으면 선도 숨긴다 */
   var ev=chThEvents(th);if(!ev.length||ev.length>2)return false;
   return ev.every(function(e){return chIsPairStart(e)||chIsPairEnd(e);});}   /* 열렸을 때는 짝 선을 따로 그린다 */
-function chPairTgl(id){var k=String(id);if(chPairOpen[k])delete chPairOpen[k];else chPairOpen[k]=1;renderChrono();}
+function chPairTgl(id){var k=String(id);if(chPairOpen[k])delete chPairOpen[k];else chPairOpen[k]=performance.now();renderChrono();}
+var CH_PAIR_PXS=38;   /* 선이 뻗는 속도: 초당 약 1cm (38px) */
+/* 열린 짝의 선 길이(px) → 지금까지 뻗은 길이와 남은 시간(초) */
+function chPairProg(k,L){var t0=chPairOpen[k];if(!t0)return {done:L,left:0};var d=(performance.now()-t0)/1000*CH_PAIR_PXS;return {done:Math.min(L,d),left:Math.max(0,(L-d)/CH_PAIR_PXS)};}
+function chPairEndLeft(e){   /* 종료점이 나타나기까지 남은 시간 (선이 다 뻗은 뒤 나타난다) */
+  var G=chLastGeo,k=String(e.pair);if(!G||!chPairOpen[k])return 0;var st=chEvById(e.pair);if(!st)return 0;
+  var A=G.anchor[st.id],B=G.anchor[e.id];if(!A||!B)return 0;var L=Math.hypot(B.x-A.x,B.y-A.y);return chPairProg(k,L).left;}
 function chTipHide(){var t=document.getElementById('chTip');if(t)t.classList.remove('on');}
 function renderChrono(){
   chFormInit();
@@ -10297,10 +10308,13 @@ function renderChrono(){
     if(!A){return;}
     if(!B){var bx=GL+(chTof(en)-t0)*ppy;B={x:bx,y:A.y,off:true};}
     var x2=Math.max(GL-10,Math.min(W+10,B.x));
-    s+='<line x1="'+A.x.toFixed(1)+'" y1="'+A.y.toFixed(1)+'" x2="'+x2.toFixed(1)+'" y2="'+B.y.toFixed(1)+'" stroke="'+col+'" stroke-width="2.4" stroke-linecap="round" opacity=".7" style="pointer-events:none"/>';
-    if(!B.off)s+='<line x1="'+B.x.toFixed(1)+'" y1="'+(B.y-9).toFixed(1)+'" x2="'+B.x.toFixed(1)+'" y2="'+(B.y+9).toFixed(1)+'" stroke="'+col+'" stroke-width="2.4" stroke-linecap="round" style="pointer-events:none"/>';
+    var L=Math.hypot(B.x-A.x,B.y-A.y),pg=chPairProg(String(g.e.id),L);
+    var anim=pg.left>0?'stroke-dasharray:'+L.toFixed(1)+';stroke-dashoffset:'+(L-pg.done).toFixed(1)+';animation:chPairDraw '+pg.left.toFixed(2)+'s linear forwards;':'';
+    var show=pg.left>0?'opacity:0;animation:chPairShow .3s linear '+pg.left.toFixed(2)+'s forwards;':'';
+    s+='<line x1="'+A.x.toFixed(1)+'" y1="'+A.y.toFixed(1)+'" x2="'+B.x.toFixed(1)+'" y2="'+B.y.toFixed(1)+'" stroke="'+col+'" stroke-width="2" stroke-linecap="round" opacity=".7" style="pointer-events:none;'+anim+'"/>';
+    if(!B.off)s+='<line x1="'+B.x.toFixed(1)+'" y1="'+(B.y-7).toFixed(1)+'" x2="'+B.x.toFixed(1)+'" y2="'+(B.y+7).toFixed(1)+'" stroke="'+col+'" stroke-width="2" stroke-linecap="round" style="pointer-events:none;'+show+'"/>';
     var mx=(A.x+x2)/2,my=Math.min(A.y,B.y)-7;
-    if(Math.abs(x2-A.x)>46)s+='<text x="'+mx.toFixed(1)+'" y="'+my.toFixed(1)+'" text-anchor="middle" font-size="10" font-weight="700" fill="'+col+'" style="pointer-events:none">'+esc(chThSpanStr(chTof(g.e),chTof(en)))+(B.off?' →':'')+'</text>';
+    if(Math.abs(x2-A.x)>46)s+='<text x="'+mx.toFixed(1)+'" y="'+my.toFixed(1)+'" text-anchor="middle" font-size="10" font-weight="700" fill="'+col+'" style="pointer-events:none;'+show+'">'+esc(chThSpanStr(chTof(g.e),chTof(en)))+(B.off?' →':'')+'</text>';
   });
   (db.chronoLinks||[]).forEach(function(L){
     var A=anchor[L.a],B=anchor[L.b];if(!A||!B)return;
@@ -10312,14 +10326,15 @@ function renderChrono(){
   groups.forEach(function(g){
     g.lanes.forEach(function(li,gi){
       var cat=rows[li],cy=g.ys[gi],col=CH_COLOR[cat]||'#12312b';
+      var eLeft=chIsPairEnd(g.e)?chPairEndLeft(g.e):0,eShow=eLeft>0?'opacity:0;animation:chPairShow .3s linear '+eLeft.toFixed(2)+'s forwards;':'';
       if(gi===0&&chIsPairStart(g.e))   /* 짝이 있는 시작점: 바깥 고리 (열리면 진하게) */
-        s+='<circle cx="'+g.x.toFixed(1)+'" cy="'+cy.toFixed(1)+'" r="9" fill="none" stroke="'+col+'" stroke-width="1.4" opacity="'+(chPairOpen[String(g.e.id)]?'.9':'.45')+'"'+(chPairOpen[String(g.e.id)]?'':' stroke-dasharray="2.5 2"')+' style="pointer-events:none"/>';
+        s+='<circle cx="'+g.x.toFixed(1)+'" cy="'+cy.toFixed(1)+'" r="7" fill="none" stroke="'+col+'" stroke-width="1.2" opacity="'+(chPairOpen[String(g.e.id)]?'.9':'.45')+'"'+(chPairOpen[String(g.e.id)]?'':' stroke-dasharray="2.5 2"')+' style="pointer-events:none"/>';
       if(chYearOnly(g.e)&&!yoSolid)   /* 월·일 미상: 속이 빈 점선 고리 → «그 해 어딘가» */
-        s+='<circle data-id="'+g.e.id+'" class="ch-yo" cx="'+g.x.toFixed(1)+'" cy="'+cy.toFixed(1)+'" r="6" fill="#fff" stroke="'+col+'" stroke-width="2.3" stroke-dasharray="3 2" style="cursor:pointer"><title>'+esc(g.e.title)+' · 월일 미상</title></circle>';
+        s+='<circle data-id="'+g.e.id+'" class="ch-yo" cx="'+g.x.toFixed(1)+'" cy="'+cy.toFixed(1)+'" r="4.8" fill="#fff" stroke="'+col+'" stroke-width="2" stroke-dasharray="2.5 1.8" style="cursor:pointer;'+eShow+'"><title>'+esc(g.e.title)+' · 월일 미상</title></circle>';
       else
-        s+='<circle data-id="'+g.e.id+'" cx="'+g.x.toFixed(1)+'" cy="'+cy.toFixed(1)+'" r="5.5" fill="'+col+'" stroke="#fff" stroke-width="1.5" style="cursor:pointer"/>';
+        s+='<circle data-id="'+g.e.id+'" cx="'+g.x.toFixed(1)+'" cy="'+cy.toFixed(1)+'" r="4.3" fill="'+col+'" stroke="#fff" stroke-width="1.2" style="cursor:pointer;'+eShow+'"/>';
       if(gi===0){var hasMind=!!(g.e.mind&&g.e.mind.length>1);
-        s+='<text class="ch-lbl'+(hasMind?' hasmind':'')+'" data-id="'+g.e.id+'" x="'+(g.x+9).toFixed(1)+'" y="'+(cy+3.5).toFixed(1)+'" font-size="10.5" font-weight="700" fill="#3a4a44" style="cursor:pointer">'+(g.labW!=null?'<title>'+esc(g.e.title)+' · 한 번 = 수정 · 두 번 = 마인드맵</title>':'<title>한 번 = 수정 · 두 번 = 마인드맵</title>')+esc(chFitTitle(g.e.title,g.labW))+(hasMind?' ✦':'')+'</text>';}
+        s+='<text class="ch-lbl'+(hasMind?' hasmind':'')+'" data-id="'+g.e.id+'" x="'+(g.x+8).toFixed(1)+'" y="'+(cy+3.5).toFixed(1)+'" font-size="10.5" font-weight="700" fill="#3a4a44" style="cursor:pointer;'+eShow+'">'+(g.labW!=null?'<title>'+esc(g.e.title)+' · 한 번 = 수정 · 두 번 = 마인드맵</title>':'<title>한 번 = 수정 · 두 번 = 마인드맵</title>')+esc(chFitTitle(g.e.title,g.labW))+(hasMind?' ✦':'')+'</text>';}
     });
   });
   if(!(db.chrono||[]).length)
@@ -10379,6 +10394,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&chLinkFrom!
       if(ev){down={x:e.clientX,dot:ev,t0:chTof(ev)};moved=false;e.preventDefault();return;}
     }
     if(chPlay){chPlayStop();chPlaySwallow=true;}                   /* 재생 중 누르면 멈춘다 */
+    if(e.button===0)e.preventDefault();                            /* 끌 때 카테고리·입력칸 글자에 블록이 잡히지 않게 */
     down={x:e.clientX,c:chState.c};moved=false;wrap.classList.add('drag');});
   window.addEventListener('mousemove',function(e){
     if(!down)return;
@@ -12397,16 +12413,18 @@ var QM_ICON={
   chrono:'<path d="M3 12h18"/><circle cx="7" cy="12" r="2.2"/><circle cx="13.5" cy="12" r="2.2"/><circle cx="19" cy="12" r="1.6"/><path d="M7 9.8V6M13.5 14.2V18"/>',
   memo:'<path d="M5 3.4h10.4l3.6 3.6v13.6H5z"/><path d="M15.2 3.4V7.2H19"/><path d="M8.2 11.4h7.6M8.2 14.6h7.6M8.2 17.8h4.6"/>',
   read:'<path d="M12 6.4c-2-1.6-4.8-2.2-8.6-2v13.4c3.8-.2 6.6.4 8.6 2 2-1.6 4.8-2.2 8.6-2V4.4c-3.8-.2-6.6.4-8.6 2z"/><path d="M12 6.4v13.4"/>',
+  hanja:'<rect x="3" y="3" width="18" height="18" rx="2.4"/><path d="M12 3v18M3 12h18" stroke-dasharray="1.6 2"/><path d="M7.6 8.2h8.8M12 8.2v8.6M8.4 16.8l3.6-4.4 3.6 4.4"/>',
   cnj:'<path d="M3 9.2 12 4l9 5.2"/><path d="M4.6 9.6h14.8"/><path d="M6.4 10.4v7.4M10.1 10.4v7.4M13.9 10.4v7.4M17.6 10.4v7.4"/><path d="M3.6 20.4h16.8M4.8 18h14.4"/>',
   know:'<path d="M12 3.4 2.6 8 12 12.6 21.4 8z"/><path d="M6.2 10.2v5.1c0 1.6 2.6 2.9 5.8 2.9s5.8-1.3 5.8-2.9v-5.1"/><path d="M21.4 8v5.6"/>'
 };
 function qmSvg(k){return '<svg class="qm-ic" viewBox="0 0 24 24" aria-hidden="true">'+(QM_ICON[k]||'')+'</svg>';}
-/* 바로가기 4개 — 왼쪽부터 가로 일렬 */
+/* 바로가기 — 왼쪽부터 가로 일렬 */
 var QM_ITEMS=[
   {k:'vp',     lb:'부의장실 일정표'},
   {k:'cnj',    lb:'의회일지'},
   {k:'read',   lb:'독서'},
-  {k:'chrono', lb:'연대기'}
+  {k:'chrono', lb:'연대기'},
+  {k:'hanja',  lb:'한자'}
 ];
 function qmClose(){var e=document.getElementById('qmOv');if(e)e.remove();document.removeEventListener('keydown',qmEsc);}
 function qmEsc(e){if(e.key==='Escape')qmClose();}
@@ -12420,6 +12438,7 @@ function qmGo(k){
   if(k==='vp'){ vpOpen('부의장실'); return; }
   if(k==='memo'){ hmWkPop(); return; }
   if(k==='cnj'){ hmCjPop(); return; }
+  if(k==='hanja'){ go('study:한자'); setTimeout(function(){var i=document.getElementById('hjIn');if(i){i.scrollIntoView({block:'center'});i.focus();}},120); return; }
   if(k==='read'){ rbOpen(); return; }
 }
 function qmOpen(x,y){
@@ -12842,6 +12861,10 @@ function hmWkPop(){
   ov.addEventListener('mousedown',function(e){if(e.target===ov)hmWkPopClose();});
   ov.appendChild(card);card.classList.add('hmwk-pop');document.body.appendChild(ov);
   var h3=card.querySelector('h3');if(h3&&!h3.querySelector('.hmwk-popx'))h3.insertAdjacentHTML('beforeend','<span class="bkv-x hmwk-popx" onclick="hmWkPopClose()" title="닫기 (Esc)">×</span>');
+  /* 팝업에서는 방문기록·의회일지 버튼을 «메모» 옆으로 (마인드맵 버튼은 숨김) */
+  if(h3&&!h3.querySelector('.hmwk-hbtns')){var hb=document.createElement('span');hb.className='hmwk-hbtns';
+    ['hmwkVisitBtn','hmwkCjBtn'].forEach(function(id){var b=document.getElementById(id);if(b)hb.appendChild(b);});
+    var aft=h3.querySelector('.lunar-toggle,button');h3.insertBefore(hb,aft||null);}
   document.addEventListener('keydown',hmWkPopEsc);
   try{hmWkModePaint();}catch(e){}
   setTimeout(function(){var t=document.getElementById(hmwkMode==='map'?'':'hmwkEd');if(t)t.focus();else{var m=document.querySelector('#hmwkMind .mtext');if(m)m.focus();}},40);
@@ -12861,6 +12884,8 @@ function hmWkPopClose(){
   var ov=document.getElementById('hmWkPopOv'),card=document.getElementById('hmWorkEd'),ph=window.__hmWkPh;
   try{hmWkDraftSave(true);}catch(e){}
   if(card){card.classList.remove('hmwk-pop');var x=card.querySelector('.hmwk-popx');if(x)x.remove();
+    var hb=card.querySelector('.hmwk-hbtns'),ft=card.querySelector('.hmwk-foot'),st=document.getElementById('hmwkSt');
+    if(hb&&ft){['hmwkVisitBtn','hmwkCjBtn'].forEach(function(id){var b=document.getElementById(id);if(b)ft.insertBefore(b,st||null);});hb.remove();}
     if(ph&&ph.parentNode)ph.parentNode.insertBefore(card,ph);}
   if(ph&&ph.parentNode)ph.parentNode.removeChild(ph);window.__hmWkPh=null;
   if(ov)ov.remove();document.removeEventListener('keydown',hmWkPopEsc);
