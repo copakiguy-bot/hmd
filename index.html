@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="hmd-build" content="2026-12-04 · r249">
+<meta name="hmd-build" content="2026-12-08 · r250">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -1045,6 +1045,9 @@
   .bx-paste-h{font-size:11.5px;color:var(--muted);margin-bottom:6px;line-height:1.5}
   @media(max-width:900px){.bx-tiles{grid-template-columns:1fr}.bx-charts{grid-template-columns:1fr}}
   .vs-resv{display:inline-block;font-size:10.5px;font-weight:800;color:#fff;background:#d9822b;border-radius:999px;padding:1px 7px;margin-right:6px;vertical-align:1px}
+  .tlq-chrcats{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:2px 0 8px;padding:8px 10px;background:var(--cream);border-radius:10px}
+  .tlq-chrcats .lb{font-size:11.5px;font-weight:700;color:#2f5d8a;margin-right:4px}
+  .tlq-chrcats .ch-chip{padding:3px 10px;font-size:11.5px}
   .tlq-chks{display:flex;flex-direction:column;gap:3px;flex:none;justify-content:center}
   .tlq-chks .cn-chk{flex:none;font-size:12px}
   .tlq-chks .cn-chk.chr{color:#2f5d8a;font-weight:700}
@@ -4683,7 +4686,7 @@ window.addEventListener('error',function(ev){
   }catch(_){}
 });
 /* ---------- storage ---------- */
-const HMD_BUILD='2026-12-04 · r249';   /* 이 파일이 몇 번째 판인지 확인용 */
+const HMD_BUILD='2026-12-08 · r250';   /* 이 파일이 몇 번째 판인지 확인용 */
 const KEY='dailypage_v7';
 const SUPA_URL='https://qjedpvzqpheggfyupkof.supabase.co';
 const SUPA_KEY='sb_publishable_XzarJNgIdymB3HShYoPvnA_qe_ige_l';
@@ -9056,8 +9059,9 @@ function tlqOpen(time,opt){
     +'<input id="tlqDur" class="in" style="flex:none;width:96px" inputmode="numeric" value="'+(ES&&ES.dur>0?ES.dur:30)+'" placeholder="소요(분)">'
     +'<input id="tlqTitle" class="in" style="flex:1" placeholder="일정 제목" value="'+escA(opt.title||'')+'">'
     +'<span class="tlq-chks"><label class="cn-chk imp" title="주요일정 (빨간 점)"><input type="checkbox" id="tlqImp"'+(ES&&ES.imp?' checked':'')+'> <i></i>주요</label>'
-    +'<label class="cn-chk chr" title="체크하면 연대기(Council)에도 점을 찍습니다"><input type="checkbox" id="tlqChr"'+(ES&&ES.chr?' checked':'')+'> 연대기</label></span>'
+    +'<label class="cn-chk chr" title="체크하면 연대기(Council)에도 점을 찍습니다"><input type="checkbox" id="tlqChr"'+(ES&&ES.chr?' checked':'')+' onchange="tlqChrPaint()"> 연대기</label></span>'
     +'</div>'
+    +'<div class="tlq-chrcats" id="tlqChrCats" style="display:none"></div>'
     +'<div class="hl-row" id="tlqHl"></div>'
     +'<div class="sf-row" id="schFiles"></div>'
     +'<textarea id="tlqDetail" class="in" style="width:100%;min-height:66px;margin-top:8px;resize:vertical" placeholder="세부 내용 (선택)">'+esc(opt.detail||'')+'</textarea>'
@@ -9071,6 +9075,7 @@ function tlqOpen(time,opt){
   document.body.appendChild(ov);
   document.addEventListener('keydown',tlqEsc);
   if(opt.cn)tlqCnPaint(opt.cn.org,opt.cn.dept||'');
+  window.__tlqChrCats=(ES&&Array.isArray(ES.chrCats)&&ES.chrCats.length)?ES.chrCats.slice():['Council'];tlqChrPaint();
   hlRowPaint('tlqHl',ES?(ES.hl||''):'');schFormFiles=ES?schFiles(ES).map(function(f){return {u:f.u,n:f.n};}):[];schFilesPaint();
   var t=document.getElementById('tlqTitle');
   if(t){t.focus();if(t.value)t.setSelectionRange(t.value.length,t.value.length);}
@@ -9088,6 +9093,16 @@ function tlqDel(id){
   if(typeof vpIsOpen==='function'&&vpIsOpen())vpPaint();
   if(typeof dpIsOpen==='function'&&dpIsOpen())dpPaint();
 }
+/* «연대기» 체크 → 연대기 카테고리 고르기 (여러 개 가능 · 기본 Council) */
+function tlqChrPaint(){
+  var box=document.getElementById('tlqChrCats'),ck=document.getElementById('tlqChr');if(!box)return;
+  var on=!!(ck&&ck.checked);box.style.display=on?'':'none';if(!on)return;
+  var sel=window.__tlqChrCats||(window.__tlqChrCats=['Council']);
+  box.innerHTML='<span class="lb">연대기 카테고리</span>'+CH_CATS.map(function(c){var o=sel.indexOf(c)>=0;
+    return '<span class="ch-chip'+(o?' on':'')+'"'+(o?' style="background:'+CH_COLOR[c]+'"':'')+' onclick="tlqChrCat(\''+c+'\')">'+esc(c)+'</span>';}).join('');
+}
+function tlqChrCat(c){var sel=window.__tlqChrCats||(window.__tlqChrCats=[]);var i=sel.indexOf(c);
+  if(i>=0){if(sel.length>1)sel.splice(i,1);}else sel.push(c);tlqChrPaint();}
 function tlqSetDur(m){var e=document.getElementById('tlqDur');if(e){e.value=m;var t=document.getElementById('tlqTitle');if(t)t.focus();}}
 function tlqSave(){
   var ti=document.getElementById('tlqTitle'),tm=document.getElementById('tlqTime'),
@@ -9102,7 +9117,7 @@ function tlqSave(){
   ns.date=date;ns.time=normTime(tm.value);ns.dur=(d>0?d:30);
   ns.title=title;ns.detail=de.value.trim();ns.hl=hlRowVal('tlqHl');ns.files=schFormFiles.slice();
   var ie=document.getElementById('tlqImp');ns.imp=!!(ie&&ie.checked);
-  var ce=document.getElementById('tlqChr');if(ce)ns.chr=!!ce.checked;
+  var ce=document.getElementById('tlqChr');if(ce){ns.chr=!!ce.checked;if(ns.chr)ns.chrCats=(window.__tlqChrCats||['Council']).slice();}
   if(opt.cn){
     var so=document.getElementById('tlqOrg'),sd=document.getElementById('tlqDept');
     ns.cn=true;ns.cnOrg=(so&&so.value)||opt.cn.org||'본회의';
@@ -10137,6 +10152,17 @@ window.addEventListener('resize',function(){if(chWinOn){chState.ppy=null;renderC
 window.addEventListener('resize',function(){var c=document.getElementById('chGraphCard');if(c&&c.classList.contains('ch-full')){chState.ppy=null;renderChrono();}});
 /* 제목 글자 폭 어림 (10.5px 굵은 글씨) */
 function chLabelW(t){var w=0,i;for(i=0;i<t.length;i++)w+=(t.charCodeAt(i)>255?10.5:6.3);return w+14;}
+/* ---- 시작–종료(탄생–사망) 짝: 평소엔 시작점만 · 시작점을 누르면 선과 종료점이 나타나고, 다시 누르면 사라진다 ---- */
+var chPairOpen={};
+function chPairOf(e){return (e&&e.pair!=null)?chEvById(e.pair):null;}
+function chIsPairEnd(e){var p=chPairOf(e);if(!p||String(p.pair)!==String(e.id)||e.y==null||p.y==null)return false;
+  var a=chTof(e),b=chTof(p);return a>b||(a===b&&String(e.id)>String(p.id));}
+function chIsPairStart(e){var p=chPairOf(e);return !!(p&&chIsPairEnd(p));}
+function chEndHidden(e){return chIsPairEnd(e)&&!chPairOpen[String(e.pair)];}
+function chPairThHidden(th){   /* 짝 두 점만 묶인 흐름(자동으로 만든 것)은 닫혀 있으면 선도 숨긴다 */
+  var ev=chThEvents(th);if(!ev.length||ev.length>2)return false;
+  return ev.every(function(e){return chIsPairStart(e)||chIsPairEnd(e);});}   /* 열렸을 때는 짝 선을 따로 그린다 */
+function chPairTgl(id){var k=String(id);if(chPairOpen[k])delete chPairOpen[k];else chPairOpen[k]=1;renderChrono();}
 function chTipHide(){var t=document.getElementById('chTip');if(t)t.classList.remove('on');}
 function renderChrono(){
   chFormInit();
@@ -10222,7 +10248,7 @@ function renderChrono(){
     s+='<line x1="'+xn.toFixed(1)+'" y1="'+GT+'" x2="'+xn.toFixed(1)+'" y2="'+(GT+innerH)+'" stroke="#e8615a" stroke-width="1.4" stroke-dasharray="3 3" opacity=".7"/>';}
   /* 사건 점: 카테고리 레인마다 점을 찍는다 (중복 선택도 선 없이 점만) */
   var pass=(db.chrono||[]).filter(function(e){return !chFilter.length||(e.cats||[]).some(function(c){return chFilter.indexOf(c)>=0;});});
-  var evs=pass.filter(function(e){return e.y!=null;});
+  var evs=pass.filter(function(e){return e.y!=null&&!chEndHidden(e);});
   chRenderNoDates(pass.filter(function(e){return e.y==null;}));
   var groups=[];
   evs.forEach(function(e){
@@ -10263,6 +10289,19 @@ function renderChrono(){
   groups.forEach(function(g){anchor[g.e.id]={x:g.x,y:g.ys[0]};});
   chLastGeo={GL:GL,GT:GT,W:W,H:H,innerH:innerH,innerW:innerW,t0:t0,ppy:ppy,rows:rows,rowH:rowH,anchor:anchor};
   s+=chThStaticSVG();
+  /* 열린 짝: 시작점 → 종료점 선 + 종료 눈금 + 기간 */
+  groups.forEach(function(g){
+    if(!chPairOpen[String(g.e.id)]||!chIsPairStart(g.e))return;
+    var en=chPairOf(g.e),A=anchor[g.e.id],B=en&&anchor[en.id];
+    var col=CH_COLOR[rows[g.lanes[0]]]||'#12312b';
+    if(!A){return;}
+    if(!B){var bx=GL+(chTof(en)-t0)*ppy;B={x:bx,y:A.y,off:true};}
+    var x2=Math.max(GL-10,Math.min(W+10,B.x));
+    s+='<line x1="'+A.x.toFixed(1)+'" y1="'+A.y.toFixed(1)+'" x2="'+x2.toFixed(1)+'" y2="'+B.y.toFixed(1)+'" stroke="'+col+'" stroke-width="2.4" stroke-linecap="round" opacity=".7" style="pointer-events:none"/>';
+    if(!B.off)s+='<line x1="'+B.x.toFixed(1)+'" y1="'+(B.y-9).toFixed(1)+'" x2="'+B.x.toFixed(1)+'" y2="'+(B.y+9).toFixed(1)+'" stroke="'+col+'" stroke-width="2.4" stroke-linecap="round" style="pointer-events:none"/>';
+    var mx=(A.x+x2)/2,my=Math.min(A.y,B.y)-7;
+    if(Math.abs(x2-A.x)>46)s+='<text x="'+mx.toFixed(1)+'" y="'+my.toFixed(1)+'" text-anchor="middle" font-size="10" font-weight="700" fill="'+col+'" style="pointer-events:none">'+esc(chThSpanStr(chTof(g.e),chTof(en)))+(B.off?' →':'')+'</text>';
+  });
   (db.chronoLinks||[]).forEach(function(L){
     var A=anchor[L.a],B=anchor[L.b];if(!A||!B)return;
     var mx=(A.x+B.x)/2, my=Math.min(A.y,B.y)-Math.min(46,Math.abs(A.x-B.x)*.18+14);
@@ -10273,6 +10312,8 @@ function renderChrono(){
   groups.forEach(function(g){
     g.lanes.forEach(function(li,gi){
       var cat=rows[li],cy=g.ys[gi],col=CH_COLOR[cat]||'#12312b';
+      if(gi===0&&chIsPairStart(g.e))   /* 짝이 있는 시작점: 바깥 고리 (열리면 진하게) */
+        s+='<circle cx="'+g.x.toFixed(1)+'" cy="'+cy.toFixed(1)+'" r="9" fill="none" stroke="'+col+'" stroke-width="1.4" opacity="'+(chPairOpen[String(g.e.id)]?'.9':'.45')+'"'+(chPairOpen[String(g.e.id)]?'':' stroke-dasharray="2.5 2"')+' style="pointer-events:none"/>';
       if(chYearOnly(g.e)&&!yoSolid)   /* 월·일 미상: 속이 빈 점선 고리 → «그 해 어딘가» */
         s+='<circle data-id="'+g.e.id+'" class="ch-yo" cx="'+g.x.toFixed(1)+'" cy="'+cy.toFixed(1)+'" r="6" fill="#fff" stroke="'+col+'" stroke-width="2.3" stroke-dasharray="3 2" style="cursor:pointer"><title>'+esc(g.e.title)+' · 월일 미상</title></circle>';
       else
@@ -10383,6 +10424,14 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&chLinkFrom!
     if(chLinkFrom!=null){if(c)chLinkTo(c.getAttribute('data-id'));else chLinkCancel();return;}
     if(!c){chTipHide();chMindClose();return;}
     var x=(db.chrono||[]).find(function(v){return String(v.id)===c.getAttribute('data-id');});if(!x)return;
+    if(chIsPairStart(x)){clearTimeout(window.__chPairT);var pid=x.id;
+      window.__chPairT=setTimeout(function(){chTipHide();chPairTgl(pid);
+        if(!chPairOpen[String(pid)])return;
+        var en=chPairOf(x),cc=document.querySelector('#chSvg circle[data-id="'+pid+'"]'),tp=document.getElementById('chTip');
+        if(!en||!cc||!tp)return;
+        tp.textContent=chDateStr(x.y,x.m,x.d)+' – '+chDateStr(en.y,en.m,en.d);
+        tp.style.left=(parseFloat(cc.getAttribute('cx'))+10)+'px';tp.style.top=(parseFloat(cc.getAttribute('cy'))-30)+'px';tp.classList.add('on');
+      },260);return;}   /* 한 번 = 선·종료 켜고 끄기 · 두 번 = 세부 내용 */
     var tip=document.getElementById('chTip');
     tip.textContent=chDateStr(x.y,x.m,x.d);
     tip.style.left=(parseFloat(c.getAttribute('cx'))+10)+'px';
@@ -10397,7 +10446,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&chLinkFrom!
     var lb2=e.target.closest?e.target.closest('text.ch-lbl'):null;
     if(lb2){clearTimeout(window.__chLblT);chTipHide();chMindOpen(lb2.getAttribute('data-id'));return;}
     var c=e.target.closest?e.target.closest('circle[data-id]'):null;
-    if(c){chTipHide();chImgPrev(null);chPopOpen(c.getAttribute('data-id'));return;}
+    if(c){clearTimeout(window.__chPairT);chTipHide();chImgPrev(null);chPopOpen(c.getAttribute('data-id'));return;}
     if(!chState.ppy)return;
     /* 빈 곳: 그 자리의 연도·레인으로 새 사건 입력 */
     var t=tAtX(e.clientX),H=wrap.clientHeight||540,GT=8,GB=24,innerH=H-GT-GB;
@@ -10508,6 +10557,7 @@ function chThD(pts){return 'M'+pts.map(function(p){return p.x.toFixed(1)+' '+p.y
 function chThStaticSVG(){
   var s='';
   chThreads().forEach(function(th){
+    if(chPairThHidden(th)&&!(chPlay&&chPlay.th===th))return;
     var pts=chThPts(th);if(pts.length<2)return;
     var d=chThD(pts),pl=!!(chPlay&&chPlay.th===th);
     s+='<path d="'+d+'" fill="none" stroke="'+th.col+'" stroke-width="'+(pl?1.3:2)+'" stroke-linejoin="round" stroke-linecap="round" opacity="'+(pl?.22:.5)+'" style="pointer-events:none"/>';
@@ -12091,18 +12141,19 @@ function cnLinkSync(noSave){
     else if(c.sid!=null){var s=sm[c.sid];if(!s||!s.chr||cs[c.sid]){ch=true;return false;}cs[c.sid]=c;}
     return true;});
   if(C.length!==db.chrono.length)db.chrono=C;
-  function put(c,key,ymd,title,detail,mk){
+  function put(c,key,ymd,title,detail,mk,cats){
     if(!ymd)return;
-    if(!c){c=mk();c.id=uid();c.cats=['Council'];db.chrono.push(c);ch=true;}
-    if(c.sh!==key){c.y=ymd.y;c.m=ymd.m;c.d=ymd.d;c.title=title;c.detail=detail;if(!c.cats||!c.cats.length)c.cats=['Council'];c.sh=key;ch=true;}
+    cats=(cats&&cats.length)?cats.filter(function(k){return CH_CATS.indexOf(k)>=0;}):[];if(!cats.length)cats=['Council'];
+    if(!c){c=mk();c.id=uid();c.cats=cats.slice();db.chrono.push(c);ch=true;}
+    if(c.sh!==key){c.y=ymd.y;c.m=ymd.m;c.d=ymd.d;c.title=title;c.detail=detail;c.cats=cats.slice();c.sh=key;ch=true;}
   }
   V.forEach(function(r){if(r.noChr)return;
     put(cv[r.id],[r.date,r.time,r.who,r.org,r.note,vsResv(r)?1:0].join('|'),cnChYMD(r.date),
       (vsResv(r)?'방문예약 · ':'방문 · ')+(r.org||String(r.note||'').slice(0,30)||'방문'),
       [r.who,r.time,r.note].filter(Boolean).join(' · '),function(){return {vid:r.id};});});
   db.schedules.forEach(function(s){if(!s.chr)return;
-    put(cs[s.id],[s.date,s.time,s.title,s.detail].join('|'),cnChYMD(s.date),String(s.title||'일정'),
-      [s.time,cnLabel(s),String(s.detail||'').replace(/<[^>]+>/g,' ').trim()].filter(Boolean).join(' · '),function(){return {sid:s.id};});});
+    put(cs[s.id],[s.date,s.time,s.title,s.detail,(s.chrCats||[]).join(',')].join('|'),cnChYMD(s.date),String(s.title||'일정'),
+      [s.time,cnLabel(s),String(s.detail||'').replace(/<[^>]+>/g,' ').trim()].filter(Boolean).join(' · '),function(){return {sid:s.id};},s.chrCats);});
   if(ch&&!noSave)save();
   return ch;
 }
